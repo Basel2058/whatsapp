@@ -5,241 +5,485 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Open Chat</title>
 <meta name="description" content="Message any number on WhatsApp without saving it to your contacts.">
+<meta name="theme-color" content="#ffffff">
+<meta property="og:title" content="Open Chat">
+<meta property="og:description" content="Message any number on WhatsApp without saving it to your contacts.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2325d366'/%3E%3Cstop offset='1' stop-color='%23128c7e'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='18' fill='url(%23g)'/%3E%3Cpath d='M47 31a15 15 0 0 1-22.3 13.1L17 46.5l2.6-7.3A15 15 0 1 1 47 31z' fill='none' stroke='white' stroke-width='3.6' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
 <style>
-  /* Layout: one narrow centered column on white — mark, name, one-line description, number field, button; credit pinned low. Single light theme by choice. */
+  /* Layout: white page. Desktop = two columns (form left, live chat preview on a phone right); phone = one column, preview tucked under the form. */
   :root {
     --bg: #ffffff;
-    --fg: #0f1a16;
-    --muted: #6b7772;
-    --faint: #a3ada9;
-    --line: #e3e8e6;
+    --ink: #0b1712;
+    --muted: #5f6d67;
+    --faint: #9aa6a1;
+    --line: #e4eae7;
+    --soft: #f5f8f6;
     --green: #25d366;
-    --green-deep: #128c7e;
-    --green-press: #1fb859;
+    --green-2: #1ebe5a;
+    --deep: #128c7e;
+    --night: #075e54;
+    --chat-bg: #efeae2;
+    --bubble: #d9fdd3;
     --error: #d93025;
-    --font: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+    --body: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
     color-scheme: light;
   }
-  * { box-sizing: border-box; }
-  html, body { height: 100%; }
+  [hidden] { display: none !important; }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  html, body { min-height: 100%; }
   body {
     margin: 0;
     background: var(--bg);
-    color: var(--fg);
-    font-family: var(--font);
+    color: var(--ink);
+    font-family: var(--body);
     -webkit-font-smoothing: antialiased;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    padding-left: max(16px, env(safe-area-inset-left, 0px));
-    padding-right: max(16px, env(safe-area-inset-right, 0px));
-    padding-block: 24px;
-    position: relative;
+    min-height: 100vh;
+    min-height: 100dvh;
     overflow-x: hidden;
   }
 
-  /* Soft green light in two corners to break the white */
-  .glow { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
-  .glow::before, .glow::after {
-    content: ""; position: absolute; border-radius: 50%; filter: blur(80px);
+  /* Background: a faint dotted grid plus two slow green auras. Purely decorative, never catches clicks. */
+  .bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+  .bg::before {
+    content: ""; position: absolute; inset: 0;
+    background-image: radial-gradient(rgba(11, 23, 18, .07) 1px, transparent 1.2px);
+    background-size: 22px 22px;
+    -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, #000 20%, transparent 75%);
+            mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, #000 20%, transparent 75%);
   }
-  .glow::before { width: 440px; height: 440px; top: -200px; right: -160px; background: rgba(37, 211, 102, .20); }
-  .glow::after  { width: 380px; height: 380px; bottom: -200px; left: -160px; background: rgba(18, 140, 126, .13); }
+  .aura { position: absolute; border-radius: 50%; filter: blur(90px); opacity: .55; }
+  .aura.a { width: 520px; height: 520px; top: -220px; right: -160px; background: #8ff0b4; animation: drift 18s ease-in-out infinite alternate; }
+  .aura.b { width: 460px; height: 460px; bottom: -240px; left: -180px; background: #9fe3d9; animation: drift 22s ease-in-out infinite alternate-reverse; }
+  @keyframes drift { to { transform: translate(-60px, 50px) scale(1.08); } }
 
-  main {
+  .wrap {
     position: relative; z-index: 1;
     flex: 1;
     width: 100%;
-    max-width: 380px;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 40px max(20px, env(safe-area-inset-right, 0px)) 24px max(20px, env(safe-area-inset-left, 0px));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: center;
+    gap: 48px;
   }
-  .head { text-align: center; margin-bottom: 28px; }
-  .mark {
-    width: 60px; height: 60px; margin: 0 auto 18px;
-    border-radius: 18px;
-    background: linear-gradient(140deg, var(--green) 0%, var(--green-deep) 100%);
+  @media (min-width: 900px) {
+    .wrap { grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 72px; padding-top: 56px; }
+  }
+
+  /* ---------- Left: the tool ---------- */
+  .tool { max-width: 460px; width: 100%; margin: 0 auto; }
+  @media (min-width: 900px) { .tool { margin: 0; } }
+
+  .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 36px; }
+  .logo {
+    width: 40px; height: 40px; border-radius: 12px;
+    background: linear-gradient(140deg, var(--green), var(--deep));
     display: grid; place-items: center;
-    box-shadow: 0 12px 28px -12px rgba(18, 140, 126, .7), inset 0 1px 0 rgba(255,255,255,.25);
+    box-shadow: 0 8px 20px -10px rgba(18, 140, 126, .8), inset 0 1px 0 rgba(255, 255, 255, .3);
   }
-  .mark svg { width: 30px; height: 30px; }
+  .logo svg { width: 22px; height: 22px; }
+  .brand b { font-family: var(--display); font-weight: 800; font-size: 1.15rem; letter-spacing: -.02em; }
+
   h1 {
-    font-size: 1.75rem; font-weight: 700; letter-spacing: -0.025em;
-    margin: 0 0 6px; line-height: 1.15;
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: clamp(2.6rem, 7.5vw, 4.4rem);
+    line-height: .98;
+    letter-spacing: -.045em;
+    margin: 0 0 18px;
+    text-wrap: balance;
   }
-  .lede { margin: 0; color: var(--muted); font-size: .98rem; line-height: 1.5; text-wrap: balance; }
+  h1 .hl {
+    background: linear-gradient(100deg, var(--green) 0%, var(--deep) 60%, var(--green) 100%);
+    background-size: 200% 100%;
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent; color: var(--deep);
+    animation: sheen 6s ease-in-out infinite;
+  }
+  @keyframes sheen { 50% { background-position: 100% 0; } }
+  .lede { margin: 0 0 32px; color: var(--muted); font-size: 1.08rem; line-height: 1.55; max-width: 34ch; }
 
   form { display: grid; gap: 12px; }
   .field {
+    position: relative;
     display: flex; align-items: stretch;
-    background: var(--bg);
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    box-shadow: 0 1px 2px rgba(15, 26, 22, .04), 0 8px 24px -16px rgba(15, 26, 22, .18);
-    transition: border-color .15s ease, box-shadow .15s ease;
+    background: #fff;
+    border: 1.5px solid var(--line);
+    border-radius: 18px;
+    box-shadow: 0 1px 2px rgba(11, 23, 18, .04), 0 18px 40px -26px rgba(11, 23, 18, .35);
+    transition: border-color .18s ease, box-shadow .18s ease;
+    cursor: text;
   }
-  .field:focus-within {
-    border-color: var(--green);
-    box-shadow: 0 0 0 4px rgba(37, 211, 102, .15);
-  }
-  .field.invalid { border-color: var(--error); box-shadow: 0 0 0 4px rgba(217, 48, 37, .10); }
-  .cc { position: relative; display: flex; border-right: 1px solid var(--line); }
+  .field:focus-within { border-color: var(--green); box-shadow: 0 0 0 5px rgba(37, 211, 102, .16), 0 18px 40px -26px rgba(11, 23, 18, .35); }
+  .field.invalid { border-color: var(--error); box-shadow: 0 0 0 5px rgba(217, 48, 37, .10); }
+  .field.ok { border-color: var(--green); }
+
+  .cc { position: relative; flex: none; display: flex; border-right: 1.5px solid var(--line); }
   .cc select {
-    appearance: none; -webkit-appearance: none;
-    font: inherit; font-size: 1.05rem; font-weight: 600; color: var(--fg);
+    appearance: none; -webkit-appearance: none; -moz-appearance: none;
+    font: inherit; font-size: 1.1rem; font-weight: 600; color: var(--ink);
     background: transparent; border: 0; outline: none; cursor: pointer;
-    padding: 0 30px 0 16px; height: 54px;
+    padding: 0 32px 0 18px; height: 62px; border-radius: 18px 0 0 18px;
   }
+  .cc select:focus-visible { box-shadow: inset 0 0 0 2px var(--green); }
   .cc::after {
-    content: ""; position: absolute; right: 13px; top: 50%;
+    content: ""; position: absolute; right: 14px; top: 50%;
     width: 7px; height: 7px; margin-top: -5px;
-    border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted);
+    border-right: 1.8px solid var(--muted); border-bottom: 1.8px solid var(--muted);
     transform: rotate(45deg); pointer-events: none;
   }
-  .field input {
-    flex: 1; min-width: 0;
-    font: inherit; font-size: 1.1rem; font-weight: 500; letter-spacing: .01em;
-    font-variant-numeric: tabular-nums;
-    color: var(--fg); background: transparent; border: 0; outline: none;
-    padding: 0 16px; height: 54px;
-  }
-  .field input::placeholder { color: var(--faint); font-weight: 400; }
 
-  .error { margin: -2px 0 0; color: var(--error); font-size: .88rem; text-align: center; }
+  /* The number input: explicitly on top, selectable, and clickable in every browser. */
+  #phone {
+    position: relative; z-index: 2;
+    flex: 1 1 auto; min-width: 0; width: 100%;
+    font: inherit; font-size: 1.25rem; font-weight: 600; letter-spacing: .02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink); caret-color: var(--deep);
+    background: transparent; border: 0; outline: none;
+    padding: 0 18px; height: 62px;
+    pointer-events: auto;
+    -webkit-user-select: text; user-select: text;
+  }
+  #phone::placeholder { color: #b7c0bc; font-weight: 500; }
+  #phone::-ms-clear { display: none; }
+  .tick {
+    flex: none; align-self: center; margin-right: 16px;
+    width: 26px; height: 26px; border-radius: 50%;
+    background: var(--green); display: grid; place-items: center;
+    transform: scale(0); transition: transform .25s cubic-bezier(.3, 1.6, .5, 1);
+    pointer-events: none;
+  }
+  .tick svg { width: 14px; height: 14px; }
+  .field.ok .tick { transform: scale(1); }
+
+  .error { margin: 0; color: var(--error); font-size: .9rem; font-weight: 500; padding-left: 4px; }
 
   .btn {
+    position: relative; overflow: hidden;
     display: flex; align-items: center; justify-content: center; gap: 10px;
-    height: 54px;
-    font: inherit; font-size: 1.05rem; font-weight: 600; letter-spacing: .005em;
-    color: #ffffff; text-decoration: none;
-    background: var(--green);
-    border-radius: 14px;
-    box-shadow: 0 10px 22px -12px rgba(37, 211, 102, .9);
-    transition: background .15s ease, transform .1s ease;
+    height: 62px; border: 0; border-radius: 18px;
+    font: inherit; font-size: 1.08rem; font-weight: 700; letter-spacing: .005em;
+    color: #fff; text-decoration: none; cursor: pointer;
+    background: linear-gradient(180deg, #2fdc70 0%, var(--green-2) 100%);
+    box-shadow: 0 16px 30px -16px rgba(30, 190, 90, .95), inset 0 1px 0 rgba(255, 255, 255, .35);
+    transition: transform .12s ease, box-shadow .2s ease, filter .2s ease;
     -webkit-tap-highlight-color: transparent;
   }
-  .btn:hover { background: var(--green-press); }
-  .btn:active { transform: scale(.985); }
-  .btn:focus-visible { outline: 2px solid var(--green-deep); outline-offset: 3px; }
-  .btn svg { width: 18px; height: 18px; transition: transform .15s ease; }
-  .btn:hover svg { transform: translateX(2px); }
+  .btn::after { /* light sweep across the button once the number is ready */
+    content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .45), transparent);
+    transform: skewX(-20deg); opacity: 0;
+  }
+  .btn.ready::after { animation: sweep 2.4s ease-in-out infinite; opacity: 1; }
+  @keyframes sweep { 0% { left: -60%; } 60%, 100% { left: 130%; } }
+  .btn:hover { filter: brightness(1.04); box-shadow: 0 20px 34px -16px rgba(30, 190, 90, 1), inset 0 1px 0 rgba(255, 255, 255, .35); }
+  .btn:active { transform: translateY(1px) scale(.99); }
+  .btn:focus-visible { outline: 3px solid var(--deep); outline-offset: 3px; }
+  .btn svg { width: 20px; height: 20px; transition: transform .2s ease; }
+  .btn:hover svg { transform: translateX(3px); }
 
-  .note { margin: 14px 0 0; text-align: center; color: var(--faint); font-size: .8rem; }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 18px; color: var(--faint); font-size: .85rem; }
+  .meta span { display: inline-flex; align-items: center; gap: 6px; }
+  .meta i { width: 6px; height: 6px; border-radius: 50%; background: var(--green); display: inline-block; }
+  @media (pointer: coarse) { .kb { display: none; } }
+  kbd { font: inherit; font-size: .78rem; padding: 1px 6px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; color: var(--muted); background: #fff; }
 
-  footer { position: relative; z-index: 1; padding-top: 24px; font-size: .78rem; color: var(--faint); letter-spacing: .02em; }
-  footer strong { color: var(--muted); font-weight: 600; }
+  .recent { margin-top: 26px; }
+  .recent h2 { font-size: .72rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); margin: 0 0 10px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    font: inherit; font-size: .9rem; font-weight: 600; font-variant-numeric: tabular-nums;
+    color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 999px;
+    padding: 7px 14px; cursor: pointer; transition: border-color .15s ease, background .15s ease;
+  }
+  .chip:hover { border-color: var(--green); background: #f2fcf5; }
+  .chip:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 
-  @media (max-height: 560px) { .mark { display: none; } }
-  @media (prefers-reduced-motion: reduce) { .btn, .btn svg, .field { transition: none; } }
+  /* ---------- Right: live preview on a phone ---------- */
+  .stage { display: flex; justify-content: center; }
+  .phone {
+    width: 100%; max-width: 330px;
+    border-radius: 44px; padding: 12px;
+    background: linear-gradient(160deg, #1d2a25, #0b1411);
+    box-shadow: 0 50px 80px -40px rgba(7, 94, 84, .55), 0 30px 60px -30px rgba(0, 0, 0, .35), inset 0 0 0 1.5px rgba(255, 255, 255, .08);
+    transform: rotate(2.5deg);
+    transition: transform .5s cubic-bezier(.2, .8, .2, 1);
+  }
+  .phone:hover { transform: rotate(0deg) translateY(-4px); }
+  .screen { border-radius: 34px; overflow: hidden; background: var(--chat-bg); display: flex; flex-direction: column; height: 560px; position: relative; }
+  .notch { position: absolute; top: 9px; left: 50%; width: 92px; height: 24px; margin-left: -46px; border-radius: 14px; background: #0b1411; z-index: 3; }
+  .bar { background: var(--night); color: #fff; padding: 44px 14px 12px; display: flex; align-items: center; gap: 10px; }
+  .bar .back { width: 18px; height: 18px; opacity: .9; flex: none; }
+  .avatar { width: 38px; height: 38px; border-radius: 50%; background: #dfe5e7; display: grid; place-items: center; flex: none; overflow: hidden; }
+  .avatar svg { width: 30px; height: 30px; margin-top: 8px; }
+  .who { min-width: 0; flex: 1; }
+  .who b { display: block; font-size: .98rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+  .who small { display: block; font-size: .74rem; opacity: .8; }
+  .chat {
+    flex: 1; padding: 16px 12px; display: flex; flex-direction: column; gap: 8px; justify-content: flex-end;
+    background-image: radial-gradient(rgba(7, 94, 84, .08) 1.2px, transparent 1.4px);
+    background-size: 16px 16px;
+  }
+  .sys { align-self: center; background: #fff7d6; color: #6b5a1e; font-size: .72rem; line-height: 1.4; padding: 7px 10px; border-radius: 8px; text-align: center; max-width: 88%; box-shadow: 0 1px 1px rgba(0, 0, 0, .06); }
+  .msg { max-width: 82%; padding: 7px 10px 8px; border-radius: 10px; font-size: .88rem; line-height: 1.4; box-shadow: 0 1px 1px rgba(0, 0, 0, .08); position: relative; }
+  .msg.in { align-self: flex-start; background: #fff; border-top-left-radius: 2px; }
+  .msg.out { align-self: flex-end; background: var(--bubble); border-top-right-radius: 2px; }
+  .msg time { display: block; text-align: right; font-size: .66rem; color: #667781; margin-top: 2px; }
+  .typing { display: inline-flex; gap: 4px; padding: 4px 2px; }
+  .typing i { width: 7px; height: 7px; border-radius: 50%; background: #9aa6a1; animation: bounce 1.2s infinite ease-in-out; }
+  .typing i:nth-child(2) { animation-delay: .15s; }
+  .typing i:nth-child(3) { animation-delay: .3s; }
+  @keyframes bounce { 0%, 60%, 100% { transform: translateY(0); opacity: .5; } 30% { transform: translateY(-4px); opacity: 1; } }
+  .compose { display: flex; gap: 8px; padding: 8px 10px 14px; align-items: center; }
+  .compose .box { flex: 1; height: 40px; border-radius: 20px; background: #fff; color: #8696a0; font-size: .85rem; display: flex; align-items: center; padding: 0 14px; }
+  .compose .mic { width: 40px; height: 40px; border-radius: 50%; background: var(--deep); display: grid; place-items: center; flex: none; }
+  .compose .mic svg { width: 18px; height: 18px; }
+  .pop { animation: pop .35s cubic-bezier(.3, 1.4, .5, 1) both; }
+  @keyframes pop { from { transform: scale(.85) translateY(6px); opacity: 0; } }
+
+  @media (max-width: 899px) {
+    .phone { max-width: 300px; transform: none; }
+    .screen { height: 440px; }
+  }
+
+  footer {
+    position: relative; z-index: 1;
+    text-align: center; color: var(--faint); font-size: .8rem; letter-spacing: .02em;
+    padding: 20px 20px max(20px, env(safe-area-inset-bottom, 0px));
+  }
+  footer strong { color: var(--muted); font-weight: 700; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
 </style>
 </head>
 <body>
 
-<div class="glow" aria-hidden="true"></div>
+<div class="bg" aria-hidden="true"><div class="aura a"></div><div class="aura b"></div></div>
 
-<main>
-  <div class="head">
-    <div class="mark" aria-hidden="true">
-      <svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M20.5 11.5a8.5 8.5 0 0 1-12.6 7.4L3.5 20.5l1.6-4.3A8.5 8.5 0 1 1 20.5 11.5z"/>
-        <path d="M9 10.2h6M9 13.6h3.6"/>
-      </svg>
+<div class="wrap">
+  <section class="tool">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 11.5a8.5 8.5 0 0 1-12.6 7.4L3.5 20.5l1.6-4.3A8.5 8.5 0 1 1 20.5 11.5z"/></svg>
+      </div>
+      <b>Open Chat</b>
     </div>
-    <h1>Open Chat</h1>
-    <p class="lede">Message any number on WhatsApp without saving it to your contacts.</p>
-  </div>
 
-  <form id="form" novalidate>
-    <div class="field" id="field">
-      <label class="cc">
-        <select id="country" aria-label="Country code"></select>
-      </label>
-      <input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="050-123-4567" aria-label="Phone number" aria-describedby="error">
+    <h1>Message anyone. <span class="hl">Save no one.</span></h1>
+    <p class="lede">Type a number and jump straight into a WhatsApp chat, without adding it to your contacts.</p>
+
+    <form id="form" novalidate autocomplete="off">
+      <div class="field" id="field">
+        <div class="cc">
+          <select id="country" aria-label="Country code"></select>
+        </div>
+        <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="off" spellcheck="false"
+               placeholder="050-123-4567" aria-label="Phone number" aria-describedby="error">
+        <span class="tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+      </div>
+      <p class="error" id="error" role="alert" hidden></p>
+      <button class="btn" id="go" type="submit">
+        Start chat
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </button>
+      <a id="out" href="https://wa.me/" target="_blank" rel="noopener noreferrer" hidden>Open chat</a>
+    </form>
+
+    <div class="meta">
+      <span><i></i>Opens the WhatsApp app or WhatsApp Web</span>
+      <span class="kb">Press <kbd>Enter</kbd> to start</span>
     </div>
-    <p class="error" id="error" role="alert" hidden></p>
-    <a class="btn" id="go" href="https://wa.me/" target="_blank" rel="noopener noreferrer">
-      Start chat
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-    </a>
-    <button type="submit" hidden></button>
-  </form>
-  <p class="note">Opens in the WhatsApp app or WhatsApp Web.</p>
-</main>
+
+    <div class="recent" id="recent" hidden>
+      <h2>Recent</h2>
+      <div class="chips" id="chips"></div>
+    </div>
+  </section>
+
+  <section class="stage" aria-label="Chat preview">
+    <div class="phone">
+      <div class="screen">
+        <div class="notch"></div>
+        <div class="bar">
+          <svg class="back" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+          <div class="avatar"><svg viewBox="0 0 24 24" fill="#b4bec3"><circle cx="12" cy="7.5" r="5"/><path d="M2 24c0-6 4.5-9.5 10-9.5S22 18 22 24z"/></svg></div>
+          <div class="who"><b id="pv-name">+972 50-123-4567</b><small id="pv-status">not in your contacts</small></div>
+        </div>
+        <div class="chat" id="pv-chat">
+          <div class="sys">This number isn't saved in your contacts. Chat started with Open Chat.</div>
+          <div class="msg out">Hi! Got your number from the ad 👋<time>09:41 ✓✓</time></div>
+          <div class="msg in" id="pv-reply"><span class="typing"><i></i><i></i><i></i></span></div>
+        </div>
+        <div class="compose"><div class="box">Message</div><div class="mic"><svg viewBox="0 0 24 24" fill="#fff"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-2.1a7 7 0 0 0 6-6.9z"/></svg></div></div>
+      </div>
+    </div>
+  </section>
+</div>
 
 <footer>Built by <strong>T.B.Technologies Inc.</strong></footer>
 
 <script>
-  const COUNTRIES = [
+(function () {
+  "use strict";
+  var COUNTRIES = [
     ["Israel", "972"], ["Palestine", "970"], ["Jordan", "962"], ["Egypt", "20"],
     ["Saudi Arabia", "966"], ["United Arab Emirates", "971"], ["Turkey", "90"],
     ["United States / Canada", "1"], ["United Kingdom", "44"], ["Germany", "49"],
     ["France", "33"], ["Russia", "7"], ["Ukraine", "380"], ["India", "91"], ["Australia", "61"]
   ];
-  const country = document.getElementById("country");
-  const phone = document.getElementById("phone");
-  const field = document.getElementById("field");
-  const error = document.getElementById("error");
-  const go = document.getElementById("go");
+  var STORE = "openchat.recent";
 
-  COUNTRIES.forEach(([name, code], i) => {
-    const opt = new Option(`+${code}`, String(i));
-    opt.title = name;
-    opt.setAttribute("aria-label", `${name} +${code}`);
+  var $ = function (id) { return document.getElementById(id); };
+  var form = $("form"), country = $("country"), phone = $("phone"), field = $("field");
+  var error = $("error"), go = $("go"), out = $("out");
+  var pvName = $("pv-name"), pvStatus = $("pv-status"), pvReply = $("pv-reply");
+
+  COUNTRIES.forEach(function (c, i) {
+    var opt = new Option("+" + c[1], String(i));
+    opt.title = c[0];
     country.add(opt);
   });
   country.value = "0"; // Israel
 
-  // Turns what the person typed into a wa.me number (country code + number, digits only), or null.
+  // What the person typed -> wa.me number (country code + number, digits only), or null.
   function toWaNumber(raw, code) {
-    raw = raw.trim();
+    raw = String(raw || "").trim();
     if (!raw) return null;
-    const digits = raw.replace(/\D/g, "");
-    let full;
-    if (raw.startsWith("+")) full = digits;                    // +972 50 123 4567
-    else if (digits.startsWith("00")) full = digits.slice(2);  // 00972501234567
-    else if (digits.startsWith(code) && digits.length - code.length >= 8) full = digits; // 972501234567
-    else full = code + digits.replace(/^0+/, "");              // 050-123-4567
+    var digits = raw.replace(/\D/g, "");
+    var full;
+    if (raw.charAt(0) === "+") full = digits;                                   // +972 50 123 4567
+    else if (digits.indexOf("00") === 0) full = digits.slice(2);                // 00972501234567
+    else if (digits.indexOf(code) === 0 && digits.length - code.length >= 8) full = digits; // 972501234567
+    else full = code + digits.replace(/^0+/, "");                               // 050-123-4567
     return full.length >= 9 && full.length <= 15 ? full : null;
   }
 
-  const current = () => toWaNumber(phone.value, COUNTRIES[country.value][1]);
+  // 972501234567 -> "+972 50-123-4567" (Israeli style), others grouped by 3.
+  function pretty(full) {
+    if (!full) return "";
+    var c = COUNTRIES.map(function (x) { return x[1]; })
+      .sort(function (a, b) { return b.length - a.length; })
+      .filter(function (code) { return full.indexOf(code) === 0; })[0] || "";
+    var rest = full.slice(c.length);
+    if (c === "972" && rest.length === 9) return "+972 " + rest.slice(0, 2) + "-" + rest.slice(2, 5) + "-" + rest.slice(5);
+    if (c === "972" && rest.length === 8) return "+972 " + rest.slice(0, 1) + "-" + rest.slice(1, 4) + "-" + rest.slice(4);
+    return "+" + c + " " + rest.replace(/(\d{3})(?=\d)/g, "$1 ");
+  }
+
+  function current() { return toWaNumber(phone.value, COUNTRIES[+country.value][1]); }
 
   function setError(msg) {
-    error.textContent = msg;
+    error.textContent = msg || "";
     error.hidden = !msg;
     field.classList.toggle("invalid", !!msg);
     phone.setAttribute("aria-invalid", msg ? "true" : "false");
   }
 
+  var lastReady = false;
   function update() {
-    const n = current();
-    go.href = n ? `https://wa.me/${n}` : "https://wa.me/";
+    var n = current();
+    var ready = !!n;
+    field.classList.toggle("ok", ready);
+    go.classList.toggle("ready", ready);
+    out.href = ready ? "https://wa.me/" + n : "https://wa.me/";
     if (!error.hidden) setError("");
-  }
-  phone.addEventListener("input", update);
-  country.addEventListener("change", update);
 
-  go.addEventListener("click", (e) => {
-    const n = current();
+    // Live preview on the phone
+    var typed = phone.value.replace(/\D/g, "");
+    pvName.textContent = ready ? pretty(n) : (typed ? "+" + COUNTRIES[+country.value][1] + " " + phone.value.trim() : "+972 50-123-4567");
+    pvStatus.textContent = ready ? "ready to chat" : (typed ? "typing a number…" : "not in your contacts");
+    if (ready !== lastReady) {
+      pvReply.innerHTML = ready
+        ? 'Hey! How can I help? <time>09:42</time>'
+        : '<span class="typing"><i></i><i></i><i></i></span>';
+      pvReply.classList.remove("pop"); void pvReply.offsetWidth; pvReply.classList.add("pop");
+      lastReady = ready;
+    }
+  }
+
+  // Recent numbers (this device only)
+  function loadRecent() { try { var r = JSON.parse(localStorage.getItem(STORE)); return Array.isArray(r) ? r.filter(function (x) { return /^\d{9,15}$/.test(x); }) : []; } catch (e) { return []; } }
+  function saveRecent(list) { try { localStorage.setItem(STORE, JSON.stringify(list)); } catch (e) {} }
+  function renderRecent() {
+    var list = loadRecent(), chips = $("chips");
+    chips.innerHTML = "";
+    $("recent").hidden = !list.length;
+    list.forEach(function (n) {
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "chip"; b.textContent = pretty(n);
+      b.addEventListener("click", function () { phone.value = "+" + n; update(); openChat(); });
+      chips.appendChild(b);
+    });
+  }
+
+  function openChat() {
+    var n = current();
     if (!n) {
-      e.preventDefault();
       setError(phone.value.trim() ? "That number doesn't look right. Check the digits." : "Enter a phone number first.");
       phone.focus();
       return;
     }
-    go.href = `https://wa.me/${n}`;
-  });
+    var url = "https://wa.me/" + n;
+    out.href = url;
+    saveRecent([n].concat(loadRecent().filter(function (x) { return x !== n; })).slice(0, 5));
+    renderRecent();
+    // Open in a new tab; if the browser blocks it, go there in this tab.
+    var w = null;
+    try { w = window.open(url, "_blank"); } catch (e) {}
+    if (w) {
+      try { w.opener = null; } catch (e) {}
+    } else {
+      try { out.click(); } catch (e) { window.location.href = url; }
+    }
+  }
 
-  document.getElementById("form").addEventListener("submit", (e) => {
+  phone.addEventListener("input", update);
+  country.addEventListener("change", function () { update(); phone.focus(); });
+  form.addEventListener("submit", function (e) { e.preventDefault(); openChat(); });
+
+  // Clicking anywhere on the number box (except the country picker) puts the cursor in the input.
+  field.addEventListener("mousedown", function (e) {
+    if (e.target === phone || country.contains(e.target)) return;
     e.preventDefault();
-    go.click();
+    phone.focus();
   });
 
+  // Typing digits anywhere on the page goes into the number box.
+  document.addEventListener("keydown", function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    var a = document.activeElement;
+    var tag = a && a.tagName;
+    if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+    var code = e.code || "";
+    var isDigit = /^(Digit|Numpad)[0-9]$/.test(code) || /^[0-9+]$/.test(e.key);
+    if (!isDigit) return;
+    e.preventDefault();
+    var ch = /^[0-9+]$/.test(e.key) ? e.key : code.slice(-1); // works even with a Hebrew keyboard layout
+    phone.focus();
+    phone.value += ch;
+    update();
+  });
+
+  // On computers, start with the cursor in the number box.
+  if (window.matchMedia && window.matchMedia("(pointer: fine)").matches) {
+    try { phone.focus({ preventScroll: true }); } catch (e) { phone.focus(); }
+  }
+
+  renderRecent();
   update();
+})();
 </script>
 </body>
 </html>
